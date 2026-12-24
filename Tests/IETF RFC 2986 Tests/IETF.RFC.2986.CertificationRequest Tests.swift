@@ -1,8 +1,8 @@
 import IETF_RFC_2986
 import IETF_RFC_5280
 import IETF_RFC_8017
-import ISO_8824
-import ISO_8825
+import ISO_8824_1
+import ISO_8825_1
 import NIST_FIPS_186
 import Testing
 
@@ -10,7 +10,7 @@ private typealias Request = IETF.RFC.`2986`.CertificationRequest
 private typealias Info = IETF.RFC.`2986`.CertificationRequestInfo
 
 private func bytes(of request: Request) throws -> [UInt8] {
-    var serializer = ISO.`8825`.DER.Serializer()
+    var serializer = ISO.`8825`.`1`.DER.Serializer()
     try serializer.serialize(request)
     return serializer.serializedBytes
 }
@@ -64,13 +64,13 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
 
     @Test
     func `Signing with the RSA key of openssl gives the bytes of openssl`() throws {
-        let key = try IETF.RFC.`8017`.PrivateKey(derEncoded: ISO.`8825`.DER.parse(Fixture.rsaPrivateKey))
+        let key = try IETF.RFC.`8017`.PrivateKey(derEncoded: ISO.`8825`.`1`.DER.parse(Fixture.rsaPrivateKey))
         let original = try Request(derEncoded: Fixture.rsa)
         let request = try Request(
             certificationRequestInfo: original.certificationRequestInfo,
             signatureAlgorithm: original.signatureAlgorithm,
-            signing: { message throws(ISO.`8824`.Error) in
-                try ISO.`8824`.BitString(bytes: ArraySlice(IETF.RFC.`8017`.RSASSA.PKCS1(.sha256).sign(message, key: key) ?? []))
+            signing: { message throws(ISO.`8824`.`1`.Error) in
+                try ISO.`8824`.`1`.BitString(bytes: ArraySlice(IETF.RFC.`8017`.RSASSA.PKCS1(.sha256).sign(message, key: key) ?? []))
             }
         )
         #expect(try bytes(of: request) == Fixture.rsa)
@@ -85,11 +85,11 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
             subject: other.subject,
             subjectPKInfo: IETF.RFC.`5280`.SubjectPublicKeyInfo(
                 algorithm: other.subjectPKInfo.algorithm,
-                subjectPublicKey: try ISO.`8824`.BitString(bytes: ArraySlice(key.publicKey.uncompressed))
+                subjectPublicKey: try ISO.`8824`.`1`.BitString(bytes: ArraySlice(key.publicKey.uncompressed))
             ),
             attributes: [try IETF.RFC.`5280`.Attribute(extensionRequest: [try name.makeExtension()])]
         )
-        let made = try Request(certificationRequestInfo: info, signatureAlgorithm: ecdsaWithSHA256) { message throws(ISO.`8824`.Error) in
+        let made = try Request(certificationRequestInfo: info, signatureAlgorithm: ecdsaWithSHA256) { message throws(ISO.`8824`.`1`.Error) in
             try encoded(key.signature(for: message))
         }
         let read = try Request(derEncoded: bytes(of: made))
@@ -129,7 +129,7 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
             Issue.record("expected an encoding error, got \(String(describing: error))")
             return
         }
-        #expect(throws: ISO.`8824`.Error.self) {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
             try Info(derEncoded: Self.info(tail: [0xa0, 0x08, 0x30, 0x06, 0x06, 0x02, 0x2a, 0x03, 0x31, 0x00]))
         }
     }
@@ -143,7 +143,7 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
     @Test
     func `Every truncated request is refused`() {
         for count in 0..<Fixture.ecdsa.count {
-            #expect(throws: ISO.`8824`.Error.self) {
+            #expect(throws: ISO.`8824`.`1`.Error.self) {
                 try Request(derEncoded: Array(Fixture.ecdsa.prefix(count)))
             }
         }
@@ -151,28 +151,28 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
 
     @Test
     func `Bytes after the request are refused`() {
-        #expect(throws: ISO.`8824`.Error.self) {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
             try Request(derEncoded: Fixture.ecdsa + [0x05, 0x00])
         }
     }
 
     @Test
     func `A version other than v1 is refused`() {
-        #expect(throws: ISO.`8824`.Error.self) {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
             try Info(derEncoded: Self.info(version: 1, tail: Self.attribute))
         }
     }
 
     @Test
     func `An info without the attributes field is refused`() {
-        #expect(throws: ISO.`8824`.Error.self) {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
             try Info(derEncoded: Self.info(tail: []))
         }
     }
 
     @Test
     func `Attributes under another tag are refused`() {
-        #expect(throws: ISO.`8824`.Error.self) {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
             try Info(derEncoded: Self.info(tail: [0xa1] + Self.attribute.dropFirst()))
         }
     }
@@ -184,14 +184,14 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
         #expect(throws: Never.self) {
             try Info(derEncoded: Self.info(tail: [0xa0, 0x14] + low + high))
         }
-        #expect(throws: ISO.`8824`.Error.self) {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
             try Info(derEncoded: Self.info(tail: [0xa0, 0x14] + high + low))
         }
     }
 
     @Test
     func `An empty extension request is refused`() {
-        #expect(throws: ISO.`8824`.Error.self) {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
             try IETF.RFC.`5280`.Attribute(extensionRequest: [])
         }
     }
@@ -203,16 +203,16 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
         let value = try #require(attribute.values.first)
 
         info.attributes = [attribute, attribute]
-        #expect(throws: ISO.`8824`.Error.self) { try info.extensionRequest }
+        #expect(throws: ISO.`8824`.`1`.Error.self) { try info.extensionRequest }
 
         info.attributes = [IETF.RFC.`5280`.Attribute(type: attribute.type, values: [value, value])]
-        #expect(throws: ISO.`8824`.Error.self) { try info.extensionRequest }
+        #expect(throws: ISO.`8824`.`1`.Error.self) { try info.extensionRequest }
 
         info.attributes = [IETF.RFC.`5280`.Attribute(type: attribute.type, values: [])]
-        #expect(throws: ISO.`8824`.Error.self) { try info.extensionRequest }
+        #expect(throws: ISO.`8824`.`1`.Error.self) { try info.extensionRequest }
 
-        info.attributes = [IETF.RFC.`5280`.Attribute(type: attribute.type, values: [try ISO.`8825`.`Any`(erasing: ISO.`8824`.Null())])]
-        #expect(throws: ISO.`8824`.Error.self) { try info.extensionRequest }
+        info.attributes = [IETF.RFC.`5280`.Attribute(type: attribute.type, values: [try ISO.`8825`.`1`.`Any`(erasing: ISO.`8824`.`1`.Null())])]
+        #expect(throws: ISO.`8824`.`1`.Error.self) { try info.extensionRequest }
     }
 
     private static let attribute: [UInt8] = [0xa0, 0x0a, 0x30, 0x08, 0x06, 0x02, 0x2a, 0x03, 0x31, 0x02, 0x05, 0x00]
