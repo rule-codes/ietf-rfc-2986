@@ -6,3 +6,6 @@ extension IETF.RFC.`2986`.CertificationRequest {
         case signing(Signing)
     }
 }
+
+extension IETF.RFC.`2986`.CertificationRequest.Error: Swift.Equatable where Signing: Swift.Equatable {}
+extension IETF.RFC.`2986`.CertificationRequest.Error: Swift.Hashable where Signing: Swift.Hashable {}
