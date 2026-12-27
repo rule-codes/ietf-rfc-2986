@@ -150,6 +150,13 @@ struct `IETF.RFC.2986.CertificationRequest Tests` {
     }
 
     @Test
+    func `An empty request is refused`() {
+        #expect(throws: ISO.`8824`.`1`.Error.self) {
+            try Request(derEncoded: [0x30, 0x00])
+        }
+    }
+
+    @Test
     func `Bytes after the request are refused`() {
         #expect(throws: ISO.`8824`.`1`.Error.self) {
             try Request(derEncoded: Fixture.ecdsa + [0x05, 0x00])
